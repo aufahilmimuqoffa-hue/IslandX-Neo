@@ -1,0 +1,32 @@
+name: Bongkar ZIP
+
+on:
+  push:
+    branches: [main]
+    paths: ['*.zip']
+  workflow_dispatch:
+
+jobs:
+  bongkar:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Bongkar dan commit
+        run: |
+          set -e
+          zip=$(ls *.zip | head -n 1)
+          tmp=$(mktemp -d)
+          unzip -q "$zip" -d "$tmp"
+          root=$(dirname "$(find "$tmp" -name settings.gradle.kts | head -n 1)")
+          test -f "$root/settings.gradle.kts"
+          # Token Actions tidak boleh mengubah berkas workflow.
+          rm -rf "$root/.github/workflows"
+          cp -a "$root/." .
+          rm -- *.zip
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Bongkar source code IslandX Neo 1.6.0"
+          git push
