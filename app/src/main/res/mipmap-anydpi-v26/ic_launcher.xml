@@ -1,0 +1,7 @@
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/notchly_icon_blue" />
+    <foreground>
+        <inset android:drawable="@drawable/ic_art" android:inset="14.8%" />
+    </foreground>
+    <monochrome android:drawable="@drawable/ic_logo_foreground" />
+</adaptive-icon>

@@ -1,0 +1,9 @@
+<resources>
+    <color name="notchly_background">#FF07090F</color>
+    <style name="Theme.Notchly" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/notchly_background</item>
+        <item name="android:statusBarColor">@color/notchly_background</item>
+        <item name="android:navigationBarColor">@color/notchly_background</item>
+    </style>
+    <color name="notchly_icon_blue">#0A6CF0</color>
+</resources>

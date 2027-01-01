@@ -1,0 +1,4 @@
+<resources>
+    <string name="accessibility_label">IslandX Neo: lapisan atas</string>
+    <string name="accessibility_description">Opsional. Menampilkan island di atas status bar dan di layar kunci, serta menyembunyikannya di aplikasi pilihan Anda. IslandX Neo tidak membaca isi layar atau ketikan; hanya nama paket aplikasi yang sedang dibuka, dan tidak disimpan atau dikirim.</string>
+</resources>
