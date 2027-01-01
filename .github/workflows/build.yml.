@@ -1,0 +1,98 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v5
+        with: { gradle-version: '8.9' }
+      # Kunci debug disimpan di cache agar pembaruan dapat dipasang di atas versi lama.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: notchly-debug-keystore
+      - name: Siapkan kunci tanda tangan
+        env:
+          KEYSTORE_BASE64: ${{ secrets.NOTCHLY_KEYSTORE_BASE64 }}
+        run: |
+          mkdir -p ~/.android
+          [ -f ~/.android/debug.keystore ] || keytool -genkeypair -keystore ~/.android/debug.keystore \
+            -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 \
+            -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/notchly.jks"
+            echo "NOTCHLY_KEYSTORE=$RUNNER_TEMP/notchly.jks" >> "$GITHUB_ENV"
+          fi
+      - run: gradle :core:test :app:assembleRelease --no-daemon --stacktrace
+        env:
+          NOTCHLY_KEYSTORE_PASSWORD: ${{ secrets.NOTCHLY_KEYSTORE_PASSWORD }}
+          NOTCHLY_KEY_ALIAS: ${{ secrets.NOTCHLY_KEY_ALIAS }}
+          NOTCHLY_KEY_PASSWORD: ${{ secrets.NOTCHLY_KEY_PASSWORD }}
+      - run: cp app/build/outputs/apk/release/app-release.apk IslandX-Neo-1.6.0.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: Notchly-apk, path: IslandX-Neo-1.6.0.apk, if-no-files-found: error }
+
+  emulator:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: 26, animasi: aktif, noanim: false }
+          - { api: 34, animasi: aktif, noanim: false }
+          - { api: 34, animasi: mati, noanim: true }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v5
+        with: { gradle-version: '8.9' }
+      - uses: actions/download-artifact@v4
+        with: { name: Notchly-apk }
+      - run: command -v montage || (sudo apt-get update && sudo apt-get install -y imagemagick fonts-dejavu-core)
+      - run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost
+      - name: Aktifkan KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          profile: pixel_6
+          disk-size: 2048M
+          disable-animations: ${{ matrix.noanim }}
+          script: bash .github/emulator.sh
+        env:
+          MAGICK_THREAD_LIMIT: 1
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'layar-api-${{ matrix.api }}-${{ matrix.animasi }}', path: screens, if-no-files-found: ignore }
+
+  release:
+    needs: [build, emulator]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: Notchly-apk }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v1.6.0-build${{ github.run_number }}" IslandX-Neo-1.6.0.apk --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "IslandX Neo 1.6.0 (build ${{ github.run_number }})" \
+            --notes "APK siap pasang. Lulus uji unit dan uji emulator Android 8 dan 14, dengan animasi aktif dan mati."
